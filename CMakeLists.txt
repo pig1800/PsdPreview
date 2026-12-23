@@ -35,7 +35,17 @@ if(NOT EXISTS "${PSD_SDK_DIR}/PsdDecompressRle.cpp")
 endif()
 
 if(PP_WITH_CUDA)
-    find_package(CUDAToolkit REQUIRED)
+    # The x64 runtime scripts\setup-deps.cmd downloads when the installed toolkit has none
+    # (the CUDA Toolkit for Windows on Arm only has lib\arm64), else the toolkit's.
+    set(PP_CUDA_X64 "${CMAKE_CURRENT_SOURCE_DIR}/third_party/cuda-x64")
+    if(EXISTS "${PP_CUDA_X64}/lib/x64/cudart_static.lib")
+        add_library(CUDA::cudart_static STATIC IMPORTED)
+        set_target_properties(CUDA::cudart_static PROPERTIES
+            IMPORTED_LOCATION "${PP_CUDA_X64}/lib/x64/cudart_static.lib"
+            INTERFACE_INCLUDE_DIRECTORIES "${PP_CUDA_X64}/include")
+    else()
+        find_package(CUDAToolkit REQUIRED)
+    endif()
 endif()
 
 # dxc from the Windows SDK compiles the D3D12 kernels (always an x64 or ARM64 host tool;

@@ -5,5 +5,5 @@ obj/
 *.user
 .vs/
 
-# downloaded / built by scripts\setup-deps.cmd (IPP, mozjpeg, Little CMS)
+# downloaded / built by scripts\setup-deps.cmd (IPP, CUDA runtime, mozjpeg, Little CMS)
 /third_party/

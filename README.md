@@ -18,12 +18,15 @@ build.cmd
 
 Runs `scripts\setup-deps.cmd` (initialises the psd_sdk submodule if needed, downloads Intel IPP
 static libs from NuGet, builds mozjpeg 4.1.5, fetches Little CMS 2.20 source into
-`third_party\`; each skipped if present),
+`third_party\`, and the x64 CUDA runtime library if the installed toolkit has none; each skipped
+if present),
 `scripts\build-native.cmd` (CMake + Ninja → `build\native\bin\`), then
 `dotnet build PsdPreview.sln -c Release`.
 
 Requirements: Git, VS 2026 C++ tools, CMake ≥ 3.24, NASM, a Windows 10/11 SDK (its `dxc`
-compiles the D3D12 kernels), CUDA Toolkit 13 (headers/libs only — no nvcc needed), .NET 8 SDK.
+compiles the D3D12 kernels), .NET 8 SDK. CUDA Toolkit 13 is optional: only its x64 `cudart_static.lib` and headers are used, and
+`setup-deps.cmd` downloads them from NVIDIA without it (or with the Windows on Arm toolkit, which has
+no x64 libraries), so the x64 DLL, CUDA included, also builds on an ARM64 machine.
 
 **ARM64** (Windows on Arm), cross-compiled on x64 or built on an ARM64 machine — needs VS's
 "C++ ARM64 build tools" component; no CUDA, no IPP:

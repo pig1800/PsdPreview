@@ -3,7 +3,8 @@ rem Downloads and prepares third_party\ (Intel IPP static NuGet package for x64,
 rem source, Little CMS 2 source - compiled by the main CMake build).
 rem Needs: curl + tar (built into Windows 10+), CMake, VS 2026 C++ tools (+ NASM for x64; ARM64 tools for arm64).
 rem Usage: setup-deps.cmd [arm64] [third_party_dir]
-rem   (default): prepares x64 dependencies (Intel IPP, x64 mozjpeg, lcms2).
+rem   (default): prepares x64 dependencies (Intel IPP, x64 mozjpeg, lcms2, and the x64 CUDA runtime
+rem              library if the installed CUDA Toolkit has none: the one for Windows on Arm doesn't).
 rem   arm64:     prepares ARM64 dependencies only (lcms2, ARM64 Neon mozjpeg into third_party\mozjpeg-arm64).
 setlocal
 rem %~dp0 is re-resolved against the current directory when the script was called by a relative
@@ -20,6 +21,8 @@ for %%i in ("%TP%") do set "TP=%%~fi"
 set "IPP_VER=2026.1.0.761"
 set "MOZJPEG_VER=4.1.5"
 set "LCMS2_VER=2.20"
+set "CUDART_VER=13.0.96"
+set "CUDACRT_VER=13.0.88"
 rem Use the Windows-bundled tools (a GNU tar on PATH would treat "C:" as a remote host).
 set "TAR=%SystemRoot%\System32\tar.exe"
 set "CURL=%SystemRoot%\System32\curl.exe"
@@ -32,11 +35,21 @@ git -C "%SCRIPTS%.." submodule update --init --recursive || exit /b 1
 
 :ipp
 if defined ARM64 goto lcms2
-if exist "%TP%\ipp-static-pkg\build\native\win-x64\ippimt.lib" goto mozjpeg
+if exist "%TP%\ipp-static-pkg\build\native\win-x64\ippimt.lib" goto cudart
 echo === Intel IPP %IPP_VER%
 "%CURL%" -fsSL -o "%TP%\dl\ipp-static.nupkg" "https://api.nuget.org/v3-flatcontainer/intelipp.static.win-x64/%IPP_VER%/intelipp.static.win-x64.%IPP_VER%.nupkg" || exit /b 1
 mkdir "%TP%\ipp-static-pkg" 2>nul
 "%TAR%" -xf "%TP%\dl\ipp-static.nupkg" -C "%TP%\ipp-static-pkg" || exit /b 1
+
+:cudart
+rem cudart_static.lib and its headers from NVIDIA's redistributable packages (CMakeLists.txt uses
+rem them when present). cudart goes last: its .lib marks a complete download.
+if defined CUDA_PATH if exist "%CUDA_PATH%\lib\x64\cudart_static.lib" goto mozjpeg
+if exist "%TP%\cuda-x64\lib\x64\cudart_static.lib" goto mozjpeg
+echo === CUDA runtime %CUDART_VER% (x64)
+mkdir "%TP%\cuda-x64" 2>nul
+call :fetch_cuda cuda_crt %CUDACRT_VER% || exit /b 1
+call :fetch_cuda cuda_cudart %CUDART_VER% || exit /b 1
 
 :mozjpeg
 rem Built against the static CRT (/MT) like everything else, so psdpreview_native.dll needs no VC++ runtime.
@@ -92,6 +105,11 @@ echo with scripts\mozjpeg-neon-fdct.patch> "%TP%\mozjpeg-arm64\neon-fdct-fixed.t
 :done
 rmdir /s /q "%TP%\dl" 2>nul
 echo third_party ready: %TP%
+exit /b 0
+
+:fetch_cuda
+"%CURL%" -fsSL -o "%TP%\dl\%~1.zip" "https://developer.download.nvidia.com/compute/cuda/redist/%~1/windows-x86_64/%~1-windows-x86_64-%~2-archive.zip" || exit /b 1
+"%TAR%" -xf "%TP%\dl\%~1.zip" -C "%TP%\cuda-x64" --strip-components=1 || exit /b 1
 exit /b 0
 
 :fetch_mozjpeg
